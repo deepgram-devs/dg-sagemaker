@@ -26,7 +26,10 @@ weak assertion for TTS:
                      voice-agent shape, and the path that exercises the internal
                      auto-flush boundaries.
   long_turn          a turn spanning many segments still ends with ONE
-                     SpeechMetadata.
+                     SpeechMetadata. The text is paced like a voice agent fed
+                     by an LLM: one Speak message every LONG_TURN_SEND_GAP_S
+                     seconds (never more than 30 s apart), so the turn outlasts
+                     the 60 s a connection may stay without client messages.
   speed              `speed` query param, a supported GA control (0.5-1.5 in
                      0.05 steps since 2026-08-31). Renders the same text at the
                      default rate and at the fastest supported rate, over
@@ -208,11 +211,35 @@ async def sc_incremental_speak(client, ep, voice):
     return row
 
 
+# long_turn feeds its text in LONG_TURN_CHUNKS Speak messages, one every
+# LONG_TURN_SEND_GAP_S seconds. The gap stays under 30 s so the client is never
+# silent for long. The send phase alone (3 gaps = 75 s) outlasts 60 s.
+LONG_TURN_CHUNKS = 4
+LONG_TURN_SEND_GAP_S = 25.0
+
+
 async def sc_long_turn(client, ep, voice):
     t0 = time.monotonic()
-    s = await _one_turn(client, ep, voice, LONG_TEXT)
+    s = FluxTtsStream(client, ep)
+    await s.start(voice=voice)
+    sent = 0
+    for i in range(LONG_TURN_CHUNKS):
+        if i:
+            await asyncio.sleep(LONG_TURN_SEND_GAP_S)
+        # The server adds no whitespace between Speak messages.
+        if not await s.speak(REFERENCE_TEXT if i == 0 else " " + REFERENCE_TEXT):
+            break
+        sent += 1
+    if sent == LONG_TURN_CHUNKS:
+        await s.flush()
+        await s.wait_for_flushed(timeout=30)
+        await s.wait_for_turn(timeout=120)
+    await s.finish()
     row = _base_row("long_turn", s, t0)
-    if row["ok"] and len(s.turns) != 1:
+    if sent != LONG_TURN_CHUNKS:
+        row["ok"] = False
+        row["notes"] = f"connection closed after {sent} of {LONG_TURN_CHUNKS} Speak messages"
+    elif row["ok"] and len(s.turns) != 1:
         row["ok"] = False
         row["notes"] = f"expected 1 SpeechMetadata for one turn, got {len(s.turns)}"
     return row
