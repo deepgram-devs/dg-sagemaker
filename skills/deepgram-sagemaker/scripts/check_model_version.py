@@ -50,6 +50,23 @@ def version_date(title: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+ARN_NAME = re.compile(r"model-package/(\d{4})(\d{2})(\d{2})([a-z]?)-(.+)-[0-9a-f]{32}$")
+
+
+def arn_key(arn: str | None) -> tuple[str, str, str] | None:
+    """(date 'YYYY-MM-DD', same-day suffix, variant tag) from a Deepgram model package ARN name.
+
+    Names look like 20261201-strm-6langmed-dg-infe-<hash>: build date, then a tag
+    that identifies the listing's language set, then a hash. Used only when the
+    deployed ARN is no longer listed (an older version is withdrawn from the listing).
+    """
+    m = ARN_NAME.search(arn or "")
+    if not m:
+        return None
+    y, mo, d, suffix, rest = m.groups()
+    return f"{y}-{mo}-{d}", suffix, rest.split("-dg-")[0]
+
+
 def instance_types_in_use(variant: dict) -> list[str]:
     if variant.get("InstancePools"):
         return [p["InstanceType"] for p in variant["InstancePools"] if p.get("InstanceType")]
@@ -99,6 +116,7 @@ def main() -> int:
 
     # find the listing + version that owns the deployed ARN -------------------
     match = None
+    listings = []
     for prod in products:
         pid = prod["product_id"]
         try:
@@ -113,12 +131,37 @@ def main() -> int:
             continue
         for v in versions:
             v["model_package_arns_by_region"] = arns.get(v["fulfillment_option_id"], {})
+        listings.append((prod, versions))
         for v in versions:
             if v["model_package_arns_by_region"].get(region) == arn:
                 match = (prod, versions, v)
                 break
         if match:
             break
+    inferred = False
+    if not match:
+        # The deployed version may be withdrawn from the listing. Fall back to the date and
+        # variant tag in the ARN name and compare with the listed versions' ARNs in this region.
+        dkey = arn_key(arn)
+        if dkey:
+            for prod, versions in listings:
+                for v in versions:
+                    vkey = arn_key(v["model_package_arns_by_region"].get(region))
+                    if vkey and vkey[2] == dkey[2]:
+                        gone = {"version": f"(no longer listed; package dated {dkey[0]}{dkey[1]})",
+                                "languages": v["languages"], "model_package_arns_by_region": {}}
+                        match = (prod, versions, gone)
+                        inferred = True
+                        break
+                if match:
+                    break
+    if inferred:
+        result["notes"].append(
+            "The deployed version is no longer listed; the product, language set and date were inferred "
+            "from the ARN name (same variant tag as a listed version). Confirm in the release notes.")
+        result["match"] = "inferred_from_arn_name"
+    elif match:
+        result["match"] = "exact_arn"
     if not match:
         result["notes"].append(
             "The deployed ARN matches no version of the listings searched. It may belong to a withdrawn "
@@ -129,7 +172,7 @@ def main() -> int:
         return finish(args, result, EXIT_NEGATIVE)
 
     prod, versions, current = match
-    cur_date = version_date(current["version"])
+    cur_date = arn_key(arn)[0] if inferred else version_date(current["version"])
     result.update(product=prod["slug"], product_id=prod["product_id"],
                   deployed_version=current["version"], deployed_version_date=cur_date)
     say(f"deployed version: {current['version']}   ({prod['listing_name']})")

@@ -70,8 +70,10 @@ uv run scripts/check_model_version.py <endpoint> --region <r> [--json]
 It reads the endpoint's ModelPackage ARN, maps it to a Marketplace listing and version,
 and lists newer versions **with the same language set** in this region, their release notes,
 and whether each supports the instance type(s) the endpoint uses. It changes nothing.
-`status` is `newer_available`, `up_to_date` or `unknown` (exit 1: the ARN could not be
-matched, for example a withdrawn version or a private offer; compare by hand with
+If the deployed version has been withdrawn from the listing, it infers the language set and
+date from the ARN name and says so (`match: inferred_from_arn_name`); read the release notes
+before updating. `status` is `newer_available`, `up_to_date` or `unknown` (exit 1: the ARN could
+not be matched at all, for example a private offer; compare by hand with
 `resolve_model_package_arn.py <product> --region <r> --list-versions`).
 
 When to run it:
