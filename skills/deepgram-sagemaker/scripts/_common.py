@@ -368,7 +368,11 @@ def classify_endpoint_failure(status: str, failure_reason: str | None,
                     "next_step": "Model download exceeded ModelDataDownloadTimeoutInSeconds. "
                                  "Redeploy with a larger --model-download-timeout-s (e.g. 1800)."}
         return {"kind": "container_failed",
-                "next_step": "The container started and then failed. Read the log tail above; "
-                             "share it with Deepgram support along with the endpoint name and region."}
+                "next_step": "The container started and then failed. Read the log tail above, then run "
+                             "check_model_version.py: a newer model package for the same languages may "
+                             "carry the fix (update_endpoint.py --model-package-arn, after the person "
+                             "confirms). If none exists or it does not help, share the log tail with "
+                             "Deepgram support along with the endpoint name and region."}
     return {"kind": "unknown",
-            "next_step": "Could not classify. Run endpoint_status.py NAME for logs and FailureReason."}
+            "next_step": "Could not classify. Run endpoint_status.py NAME for logs and FailureReason, "
+                         "then check_model_version.py NAME to see whether a newer model package exists."}

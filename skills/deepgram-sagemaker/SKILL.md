@@ -132,6 +132,9 @@ repository (`python-stt/e2e`, `python-flux/e2e`, `python-tts/e2e`,
   `uv run scripts/update_endpoint.py <endpoint> --region <region> … --yes`
   (blue/green all-at-once; needs quota for both fleets briefly; `--rollback-to`).
 - Health/logs any time: `uv run scripts/endpoint_status.py <endpoint> --region <region>`.
+- Newer model package for this endpoint (same languages, this region):
+  `uv run scripts/check_model_version.py <endpoint> --region <region>`; apply with
+  `update_endpoint.py … --model-package-arn <arn> --yes`.
 - Billing and usage metrics are in CloudWatch namespace `Deepgram/SageMakerInference`
   (`ConsumedUnits`); SageMaker's own are in `AWS/SageMaker`.
 
@@ -141,6 +144,19 @@ Instance billing stops at endpoint deletion. The Marketplace subscription stays
 and costs nothing while idle.
 
 ## When something is off
+**Newer model packages carry fixes, so try one.** When an endpoint fails to start,
+misbehaves, or returns errors, run `check_model_version.py <endpoint> --region <region>`
+once the cause is not a plain configuration problem (quota, capacity, not subscribed,
+env override, unsupported instance type, or a request mismatch listed below; fix
+those first). If it reports `newer_available`, tell the person what is newer (version,
+release notes, whether it supports the instance types in use), get an explicit yes
+(rule 3: blue/green needs quota for both fleets), run `update_endpoint.py … --model-package-arn
+<arn> --yes` (it accepts a `Failed` endpoint too), then re-run `invoke_test.py`. If
+it still fails, say so, follow the cause in `references/troubleshooting.md`, and
+include the versions you tried when contacting Deepgram. Run it before escalating
+to Deepgram support in every case. `up_to_date` / `unknown` mean a newer package is
+not a lever (or could not be determined); continue with the table.
+
 - Endpoint InService but every request 400s → almost always a request mismatch,
   not a broken endpoint: multilingual needs `language=multi`; Flux multi needs
   `model=flux-general-multi` and no `language`; a Streaming listing rejects
@@ -159,6 +175,9 @@ and costs nothing while idle.
   (`references/voice-agent.md`).
 - Container never starts, log group absent → provisioning (quota/capacity/AMI),
   not the image. Try `--instance-pools` or another region.
+- Container started then failed, unexplained 4xx/5xx, hangs or bad output on a
+  healthy endpoint with a correct request → try the newest model package
+  (`check_model_version.py`, above).
 Full table: `references/troubleshooting.md`.
 
 ## Files

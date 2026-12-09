@@ -43,6 +43,7 @@ The scripts also work on their own (`uv run skills/deepgram-sagemaker/scripts/<s
 - [`endpoint_status.py`](skills/deepgram-sagemaker/scripts/endpoint_status.py) — status, variant, log tail, named cause + next step
 - [`invoke_test.py`](skills/deepgram-sagemaker/scripts/invoke_test.py) — one real streaming or synchronous request with the right path and params; explains the classic 400s; for the Voice Agent, a greeting plus one caller turn, with your own `Settings` via `--settings`
 - [`configure_autoscaling.py`](skills/deepgram-sagemaker/scripts/configure_autoscaling.py) — target-tracking auto-scaling for real-time endpoints
+- [`check_model_version.py`](skills/deepgram-sagemaker/scripts/check_model_version.py) — is a newer model package available for a deployed endpoint (same languages, this region)? Lists versions, release notes and the update command; changes nothing
 - [`update_endpoint.py`](skills/deepgram-sagemaker/scripts/update_endpoint.py) — in-place update (instance type/count, AMI, env, model version) with rollback
 - [`teardown_endpoint.py`](skills/deepgram-sagemaker/scripts/teardown_endpoint.py) — delete endpoint + config + model, then verify nothing is left
 

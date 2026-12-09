@@ -58,6 +58,46 @@ aws sagemaker describe-endpoint --endpoint-name <name> --region <r> --query '{St
 | Voice Agent greets, then never answers the caller | the client stopped sending audio after the caller finished; end-of-turn is detected from the audio | keep streaming frames (silence included) for the whole call. |
 | Voice Agent session left open keeps billing | sessions bill per second of connection time | close the stream when the call ends. |
 
+## Try a newer model package
+
+Newer model packages carry fixes, and a Failed or misbehaving endpoint often runs an
+older one. Run
+
+```bash
+uv run scripts/check_model_version.py <endpoint> --region <r> [--json]
+```
+
+It reads the endpoint's ModelPackage ARN, maps it to a Marketplace listing and version,
+and lists newer versions **with the same language set** in this region, their release notes,
+and whether each supports the instance type(s) the endpoint uses. It changes nothing.
+`status` is `newer_available`, `up_to_date` or `unknown` (exit 1: the ARN could not be
+matched, for example a withdrawn version or a private offer; compare by hand with
+`resolve_model_package_arn.py <product> --region <r> --list-versions`).
+
+When to run it:
+
+| Situation | Run it? |
+|---|---|
+| `container_failed`, `unknown`, `composite health check failed`, Failed after the container started | yes, right after reading the log tail |
+| InService, request is correct (see the table above), but 4xx/5xx, hangs, bad transcripts or audio | yes |
+| Any failure that survived the fix its own row names | yes |
+| Before contacting Deepgram support, always | yes; include the version you run and any you tried |
+| `quota`, `capacity`, `not_subscribed`, `env_not_allowed`, `instance_type_not_supported`, request mismatches | no: fix the configuration or the request first |
+
+If `newer_available`: show the person the newest version, its release notes and whether
+it supports their instance types; get an explicit yes; then
+
+```bash
+uv run scripts/update_endpoint.py <endpoint> --region <r> --model-package-arn <arn> --yes
+uv run scripts/invoke_test.py <endpoint> --region <r> --product <slug> --json
+```
+
+`update_endpoint.py` is a blue/green replacement (quota for both fleets briefly; live
+streams finish on the old instances) and also accepts an endpoint in `Failed`. If the
+newer version does not fix it, say so and continue with the row for the cause. An update
+that worked can be undone with `--rollback-to <previous config name>`. If several newer
+versions exist, start with the newest.
+
 ## Health and recovery
 
 - Streaming connections have their own liveness ping; an unanswered ping closes
@@ -72,6 +112,7 @@ aws sagemaker describe-endpoint --endpoint-name <name> --region <r> --query '{St
 ## Before contacting support, collect
 
 Endpoint name and region · FailureReason · the log tail · the exact request
-(path, query, headers) · `resolve_model_package_arn.py` output (version + ARN) ·
+(path, query, headers) · `check_model_version.py` output (deployed version, newer
+versions, and whether you tried one) · `resolve_model_package_arn.py` output (version + ARN) ·
 instance type and `InferenceAmiVersion` · whether the same request works on a
 Batch endpoint via `InvokeEndpoint`.

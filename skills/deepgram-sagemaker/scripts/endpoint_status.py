@@ -15,6 +15,9 @@ log group exists (absent ⇒ the container never started ⇒ provisioning proble
 not the image), the last log lines, and a named cause + next step for anything
 that is not InService.
 
+For a version check (is a newer model package available for this endpoint?) run
+check_model_version.py.
+
 Exit 0 InService · 1 Failed or not InService · 2 AWS error.
 """
 from __future__ import annotations
@@ -115,6 +118,9 @@ def main() -> int:
     c = info["classification"]
     say(f"  cause: {c['kind']}")
     say(f"  next:  {c['next_step']}")
+    if status != "InService" and c["kind"] not in ("quota", "capacity", "not_subscribed", "env_not_allowed",
+                                                    "instance_type_not_supported"):
+        say(f"  also:  check_model_version.py {args.name} --region {region}   # is a newer model package available?")
     return finish(args, info, EXIT_OK if status == "InService" else EXIT_NEGATIVE)
 
 
