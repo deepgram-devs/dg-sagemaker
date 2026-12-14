@@ -101,6 +101,7 @@ uv run tts_stress.py your-endpoint-name \
 | `--text-file PATH` | Path to a text file with phrases to synthesize, one per line | `tts-input.txt` |
 | `--text "..."` | Inline text to synthesize (overrides `--text-file`; single phrase) | — |
 | `--extra "k=v&k2=v2"` | Extra `/v1/speak` query params appended verbatim (e.g. `encoding=mulaw&sample_rate=8000&speed=1.2`) | — |
+| `--teardown MODE` | How each stream ends: `close` sends `Close` (the server finishes everything still buffered first); `clear-close` sends `Clear`, waits for `Cleared`, then `Close` for an immediate end. See [Ending a stream cleanly](#ending-a-stream-cleanly) | `close` |
 | `--summary-jsonl PATH` | Write a per-connection JSON summary (audio bytes/RMS/duration, `Flushed` acks, warnings, errors) — consumed by the e2e driver | — |
 | `--save-audio-dir DIR` | Save each connection's synthesized audio to DIR (WAV for `linear16`, raw bytes otherwise) | — |
 | `--region REGION` | AWS region | `us-east-2` |
@@ -113,6 +114,34 @@ uv run tts_stress.py your-endpoint-name \
 3. The script waits for a `Flushed` acknowledgement from every active connection before sending the next phrase, keeping all connections in sync and avoiding server-side rate limiting.
 4. The duration timer starts when the first audio chunk is received from the playback connection.
 5. On shutdown, the script waits up to 30 seconds for each connection to finish receiving remaining synthesized audio.
+
+### Ending a stream cleanly
+
+For Aura-2 on SageMaker, `Close` is not an abort: the server first synthesizes
+and sends everything still buffered, then closes the stream.
+
+| Goal | Send |
+|---|---|
+| Finish all buffered text, then end | `Close` |
+| End immediately, discard buffered text | `Clear`, wait for `Cleared`, then `Close` |
+
+In both cases, do not end the request stream (or drop the connection) until the
+server has finished: keep reading until the server closes the response stream,
+then end your input. Ending the input first is rendered to the container as a
+WebSocket close and can clip trailing audio.
+
+```python
+await send({"type": "Clear"})     # drop buffered text; stop pending audio
+await wait_for(cleared)           # server acknowledges with {"type": "Cleared"}
+await send({"type": "Close"})
+async for event in output: ...    # drain until the server closes the stream
+await input_stream.close()        # only now end the request stream
+```
+
+`tts_stress.py --teardown clear-close` does exactly this on shutdown
+(`end_session` in the script); the default `--teardown close` waits for the
+remaining audio and the `Flushed` ack. The e2e `teardown_clear_close` scenario
+covers it.
 
 ---
 
@@ -224,6 +253,7 @@ uv run e2e/e2e_test_streaming.py --list
 |---|---|
 | `basic` / `concurrent_5` | `Speak`→audio + `Flushed`; 5-way concurrency |
 | `multi_phrase_flush` | 3 phrases — multiple `Flushed` acks (Speak→Flush→Flushed loop) |
+| `teardown_clear_close` | ends the stream with `Clear` → `Cleared` → `Close` (`--teardown clear-close`); requires the `Cleared` ack and a clean server close |
 | `encoding_linear16_24k` | explicit linear16 @ 24 kHz — non-silent audio |
 | `encoding_mulaw_8k` / `encoding_alaw_8k` | streaming-supported companded codecs (bytes-only check) |
 | `speed_fast` | `speed=1.4` over the websocket — non-silent audio when supported; PASS-WITH-NOTE on bundles that silently drop `speed` (no audio → flush-ack timeout). **English and Spanish only** — SKIPs for any other `--language` (see below) |
