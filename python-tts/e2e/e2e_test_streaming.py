@@ -92,6 +92,9 @@ class TTSStreamScenario:
     # `min_cleared` Cleared acks per connection.
     barge_in_after_s: float | None = None
     min_cleared: int = 0
+    # How tts_stress.py ends the stream: "close" (Close drains buffered text) or
+    # "clear-close" (Clear, wait for Cleared, then Close — immediate end).
+    teardown: str = "close"
     tolerated_error_substring: str | None = None
     # None = no restriction (default). Set ONLY when the endpoint hard-rejects
     # outside this language set — see `language_supported()` in
@@ -135,6 +138,13 @@ def default_scenarios(language: str, voice_coverage_n: int = 3) -> list[TTSStrea
             min_cleared=1,
             check_rms=False,  # Clear cancels buffered audio; RMS not the signal here
             notes="exercises the Clear→Cleared round-trip (interruption)",
+        ),
+        TTSStreamScenario(
+            name="teardown_clear_close",
+            description="immediate teardown — Clear, Cleared ack, then Close; clean server close",
+            teardown="clear-close",
+            min_cleared=1,
+            notes="Clear→Cleared→Close on the way out; input stream ended only after the server closed",
         ),
         TTSStreamScenario(
             name="encoding_linear16_24k",
@@ -228,6 +238,7 @@ def _stress_cmd(
     skip_verify: bool = False,
     barge_in_after_s: float | None = None,
     fips: bool = False,
+    teardown: str = "close",
 ) -> list[str]:
     cmd = [
         "uv", "run", "--project", str(script.parent),
@@ -246,6 +257,8 @@ def _stress_cmd(
         cmd.append("--fips")
     if skip_verify:
         cmd.append("--skip-verify")
+    if teardown != "close":
+        cmd += ["--teardown", teardown]
     if barge_in_after_s is not None:
         cmd += ["--barge-in-after-s", str(barge_in_after_s)]
     if extra:
@@ -279,6 +292,7 @@ def run_scenario(
         skip_verify=skip_verify,
         barge_in_after_s=scenario.barge_in_after_s,
         fips=fips,
+        teardown=scenario.teardown,
     )
     logger.info(f"[{scenario.name}] running: {' '.join(cmd)}")
 

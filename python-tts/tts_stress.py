@@ -125,8 +125,11 @@ class DeepgramSageMakerTTSConnection:
     """
 
     def __init__(self, connection_id, client, endpoint_name, should_playback=False,
-                 boto_session=None, collect_audio=False):
+                 boto_session=None, collect_audio=False, teardown="close"):
         self.connection_id = connection_id
+        # "close": send Close and let the server flush everything still buffered.
+        # "clear-close": send Clear, wait for Cleared, then Close (immediate end).
+        self.teardown = teardown
         self.client = client
         self.endpoint_name = endpoint_name
         self.should_playback = should_playback
@@ -712,7 +715,8 @@ class DeepgramSageMakerTTSConnection:
         """Close the streaming session.
 
         Well-behaved close ordering (mirrors stt_wav_stress.py): send the
-        Deepgram TTS Close control message, drain the response stream until the
+        Deepgram TTS Close control message (preceded by Clear when
+        teardown == "clear-close"), drain the response stream until the
         server has sent the remaining audio and closed it on its own, and ONLY
         THEN close our input stream. Closing the input stream is rendered to the
         SageMaker container as a WebSocket Close; doing it before the drain
@@ -746,6 +750,13 @@ class DeepgramSageMakerTTSConnection:
             await self._close_input_stream()
             logger.info(f"[Connection {self.connection_id}] Session ended (forced) ({self.phrase_count} phrases, {self.bytes_received} bytes)")
             return
+
+        # 0. Immediate teardown: discard buffered text first. Close alone flushes
+        #    (synthesizes) everything still buffered before it closes the stream.
+        #    Wait for Cleared before sending Close.
+        if self.teardown == "clear-close":
+            if await self.send_clear():
+                await self.wait_for_cleared()
 
         # 1. Send the Close control message so the server finishes the remaining
         #    audio and closes the WebSocket.
@@ -789,8 +800,10 @@ class MultiConnectionTTSClient:
     """
 
     def __init__(self, endpoint_name, region=DEFAULT_REGION, num_connections=1,
-                 playback_connection_id=1, collect_audio=False, fips=False):
+                 playback_connection_id=1, collect_audio=False, fips=False,
+                 teardown="close"):
         self.endpoint_name = endpoint_name
+        self.teardown = teardown
         self.region = region
         self.fips = fips
         self.num_connections = num_connections
@@ -920,7 +933,7 @@ class MultiConnectionTTSClient:
             conn = DeepgramSageMakerTTSConnection(
                 i, _bidi_client(self.bidi_endpoint, self.region), self.endpoint_name,
                 should_playback=should_playback, boto_session=self._boto_session,
-                collect_audio=self.collect_audio,
+                collect_audio=self.collect_audio, teardown=self.teardown,
             )
             conn._summary_sample_rate = requested_sr
             self.connections.append(conn)
@@ -1227,6 +1240,16 @@ async def main():
              "Off by default."
     )
     parser.add_argument(
+        "--teardown",
+        choices=["close", "clear-close"],
+        default="close",
+        help="How to end each stream. 'close' (default): send Close, which "
+             "finishes (flushes) everything still buffered before the stream "
+             "closes. 'clear-close': send Clear, wait for Cleared, then Close — "
+             "use this to end immediately and discard buffered text. Either way "
+             "the input stream is only ended after the server has closed."
+    )
+    parser.add_argument(
         "--extra",
         default="",
         metavar="k=v&k2=v2",
@@ -1367,6 +1390,7 @@ async def main():
         playback_connection_id=args.playback,
         collect_audio=collect_audio,
         fips=args.fips,
+        teardown=args.teardown,
     )
     # Printed, not asserted: the log itself is the proof of which endpoint was used.
     print(f"Bidi URL: {client.bidi_endpoint}")

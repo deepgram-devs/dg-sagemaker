@@ -124,6 +124,13 @@ EagerEndOfTurn | EndOfTurn` and `transcript`. TTS → binary audio frames plus
 JSON `Metadata`, `Flushed`, `SpeechMetadata` (Flux TTS); send `{"type":"Speak","text":…}`,
 `{"type":"Flush"}`, `{"type":"Close"}`.
 
+**Ending an Aura-2 TTS stream:** `Close` finishes (flushes) everything still
+buffered before it closes the stream. To end immediately, send
+`{"type":"Clear"}`, wait for `Cleared`, then send `{"type":"Close"}`. Either way,
+keep reading until the server closes the response stream and only then end your
+input stream; closing the input or dropping the connection first can clip audio.
+See `python-tts/README.md` ("Ending a stream cleanly").
+
 TypeScript: `@aws-sdk/client-sagemaker-runtime-http2` with
 `endpoint: "https://runtime.sagemaker.<region>.amazonaws.com:8443"`; the `Body`
 is an async iterable of `{ PayloadPart: { Bytes, DataType: "BINARY" | "UTF8" } }`.
