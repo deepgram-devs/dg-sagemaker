@@ -48,7 +48,7 @@ Default pools per product family (`default_pool` in `products.json`):
 | Nova-3 | `ml.g6.2xlarge`, `ml.g6e.2xlarge`, `ml.g5.2xlarge`, `ml.g4dn.2xlarge`, `ml.g7.2xlarge` |
 | Flux | `ml.g6.2xlarge`, `ml.g6e.2xlarge`, `ml.g5.2xlarge`, `ml.g7.2xlarge`, `ml.g7e.2xlarge` |
 | Aura-2 | `ml.g6.12xlarge`, `ml.g6e.12xlarge`, `ml.g5.12xlarge`, `ml.g4dn.12xlarge`, `ml.g7.12xlarge` |
-| Flux TTS | `ml.g6e.2xlarge`, `ml.g6.2xlarge`, `ml.g7.2xlarge`, `ml.g7e.2xlarge` (all four supported types) |
+| Flux TTS | `ml.g6e.2xlarge`, `ml.g7e.2xlarge`, `ml.g6.4xlarge`, `ml.g7.4xlarge` (all four supported types) |
 | Flux TTS, non-English version (`flux-tts-multi`) | `ml.g7.4xlarge`, `ml.g7e.4xlarge`, `ml.g6e.4xlarge` (all three supported types) |
 | Voice Agent | `ml.g7.24xlarge`, `ml.g7e.24xlarge`, `ml.g6e.12xlarge` (all three supported types; four GPUs each) |
 

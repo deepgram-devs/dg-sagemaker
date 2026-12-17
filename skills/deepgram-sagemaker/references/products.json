@@ -1,5 +1,5 @@
 {
-  "catalog_version": "2026-11-20.1",
+  "catalog_version": "2026-12-17.1",
   "seller_profile_id": "6efa21f9-9a33-4cae-ba44-756436fa71dd",
   "marketplace_search_url": "https://aws.amazon.com/marketplace/search/results?searchTerms=deepgram&CREATOR=6efa21f9-9a33-4cae-ba44-756436fa71dd&FULFILLMENT_OPTION_TYPE=SAGEMAKER_MODEL&filters=CREATOR%2CFULFILLMENT_OPTION_TYPE",
   "manage_subscriptions_url": "https://us-east-1.console.aws.amazon.com/marketplace/subscriptions",
@@ -86,21 +86,21 @@
       "recommended": "ml.g6e.2xlarge",
       "default_pool": [
         "ml.g6e.2xlarge",
-        "ml.g6.2xlarge",
-        "ml.g7.2xlarge",
-        "ml.g7e.2xlarge"
+        "ml.g7e.2xlarge",
+        "ml.g6.4xlarge",
+        "ml.g7.4xlarge"
       ],
       "supported": [
         "ml.g6e.2xlarge",
-        "ml.g6.2xlarge",
-        "ml.g7.2xlarge",
-        "ml.g7e.2xlarge"
+        "ml.g7e.2xlarge",
+        "ml.g6.4xlarge",
+        "ml.g7.4xlarge"
       ],
       "unsupported": [
         "ml.g5.*",
         "ml.g4dn.*"
       ],
-      "note": "Single GPU, ml.g6 is the floor. Neither g5 nor g4dn is supported."
+      "note": "Single GPU with at least 64 GiB of host memory: g6e and g7e as 2xlarge, g6 and g7 as 4xlarge. 32 GiB 2xlarge types (g6, g7), g5 and g4dn are not supported."
     },
     "flux-tts-multi": {
       "recommended": "ml.g7.4xlarge",

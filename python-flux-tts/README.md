@@ -20,9 +20,11 @@ Both transports are served off the **one** `streaming` image:
 
 ## Instance types
 
-Flux TTS is single-GPU, but **g6 is the floor** — use `ml.g6.2xlarge` or
-`ml.g6e.2xlarge`. It does not run on `ml.g5.*` or `ml.g4dn.*`. (This is narrower
-than Flux ASR, which does run on g5.)
+Flux TTS is single-GPU and needs at least 64 GiB of host memory — use
+`ml.g6e.2xlarge`, `ml.g7e.2xlarge`, `ml.g6.4xlarge` or `ml.g7.4xlarge`. The 32 GiB
+`ml.g6.2xlarge` and `ml.g7.2xlarge` do not work with the current English model.
+It does not run on `ml.g5.*` or `ml.g4dn.*`. (This is narrower than Flux ASR,
+which does run on g5.)
 
 The listing ships English and the other languages as **separate versions**
 (the version title lists the languages). The non-English version needs a
