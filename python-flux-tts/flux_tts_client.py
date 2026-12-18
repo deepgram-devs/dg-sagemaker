@@ -448,10 +448,16 @@ class FluxTtsStream:
                 except Exception:  # noqa: BLE001, S110
                     pass
             if self.reader_task is not None and not self.reader_task.done():
-                try:
-                    await asyncio.wait_for(self.reader_task, 5.0)
-                except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                # `asyncio.wait`, not `wait_for`: do not cancel the reader mid-await on
+                # the transport's future (it raises InvalidStateError). Cancel only
+                # when the server still has not closed 5 s after our input closed.
+                await asyncio.wait({self.reader_task}, timeout=5.0)
+                if not self.reader_task.done():
                     self.reader_task.cancel()
+                    try:
+                        await self.reader_task
+                    except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                        pass
         finally:
             self.is_active = False
 
