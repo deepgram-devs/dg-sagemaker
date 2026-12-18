@@ -65,11 +65,14 @@ OFF_INCREMENT_SPEED = 1.07
 # observed failure mode; raise to 5 if two-outlier runs ever show up, at the
 # cost of 2 more synthesis round-trips per scenario.
 SPEED_SAMPLES = 3
-# Median-ratio gate. The ideal at MAX_SPEED=1.5 is 1/1.5 = 0.67; 0.85 leaves a
-# wide buffer for prosodic variance while still sitting far below 1.0, which is
-# what "the knob did nothing" looks like. Tightening toward 0.67 would start
-# testing the model's pause distribution rather than whether speed works.
-SPEED_RATIO_GATE = 0.85
+# Median-ratio gate. The ideal at MAX_SPEED=1.5 is 1/1.5 = 0.67; 0.90 leaves a
+# wide buffer for prosodic variance while still sitting below 1.0, which is
+# what "the knob did nothing" looks like (0.96-0.99 measured when speed is
+# accepted but not applied). Raised from 0.85 on 2026-12-17: a working
+# endpoint measured 0.86 on a streaming run (0.77 batch, same endpoint), so
+# 0.85 failed correct behavior. Tightening toward 0.67 would start testing
+# the model's pause distribution rather than whether speed works.
+SPEED_RATIO_GATE = 0.90
 
 # Flux TTS voice controls (`speed` and pronunciation) are English-only. The
 # public docs are the source of truth:
