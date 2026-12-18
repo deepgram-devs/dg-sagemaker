@@ -426,18 +426,30 @@ class FluxTtsStream:
             logger.debug("[%s] read loop ended: %s", self.connection_id, e)
 
     async def finish(self, timeout: float = 30.0) -> None:
-        """Close the input side and let the reader drain."""
+        """Send `Close`, read until the server ends the stream, then close the input.
+
+        The server answers `Close` with a final `SessionMetadata` and then closes the
+        stream. Closing the input stream first lets the server stop forwarding before
+        that last message arrives (seen on the multilingual listing, 2026-12-17), so the
+        input stays open until the reader finishes. If the server does not close within
+        `timeout`, the input is closed from this side.
+        """
         try:
             if not self.close_sent:
                 await self.close()
+            if self.reader_task is not None:
+                try:
+                    await asyncio.wait_for(asyncio.shield(self.reader_task), timeout)
+                except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                    pass
             if self.stream is not None:
                 try:
                     await self.stream.input_stream.close()
                 except Exception:  # noqa: BLE001, S110
                     pass
-            if self.reader_task is not None:
+            if self.reader_task is not None and not self.reader_task.done():
                 try:
-                    await asyncio.wait_for(self.reader_task, timeout)
+                    await asyncio.wait_for(self.reader_task, 5.0)
                 except (asyncio.TimeoutError, Exception):  # noqa: BLE001
                     self.reader_task.cancel()
         finally:
